@@ -1,0 +1,42 @@
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT a.account_id, a.name,
+       ROUND(SUM(p.play_duration_seconds) / 60.0, 1) AS minutes
+FROM accounts a
+JOIN plays p ON p.user_id = a.account_id
+WHERE p.played_at >= '2025-12-01'
+  AND p.played_at < '2026-01-01'
+GROUP BY a.account_id, a.name
+ORDER BY minutes DESC NULLS LAST, a.account_id ASC
+LIMIT 20;
+
+QUERY PLAN
+Limit  (cost=31064.12..31064.17 rows=20 width=50) (actual time=447.707..447.716 rows=20.00 loops=1)
+  Buffers: shared hit=2771 read=19987
+  ->  Sort  (cost=31064.12..31189.15 rows=50012 width=50) (actual time=447.703..447.710 rows=20.00 loops=1)
+        Sort Key: (round(((sum(p.play_duration_seconds))::numeric / 60.0), 1)) DESC NULLS LAST, a.account_id
+        Sort Method: top-N heapsort  Memory: 27kB
+        Buffers: shared hit=2771 read=19987
+        ->  HashAggregate  (cost=28858.11..29733.32 rows=50012 width=50) (actual time=415.931..439.230 rows=41767.00 loops=1)
+              Group Key: a.account_id
+              Batches: 1  Memory Usage: 3353kB
+              Buffers: shared hit=2765 read=19987
+              ->  Hash Join  (cost=4176.01..28259.42 rows=119738 width=22) (actual time=58.233..338.971 rows=122930.00 loops=1)
+                    Hash Cond: (p.user_id = a.account_id)
+                    Buffers: shared hit=2765 read=19987
+                    ->  Bitmap Heap Scan on plays p  (cost=2543.74..26312.81 rows=119738 width=8) (actual time=39.075..217.757 rows=122930.00 loops=1)
+                          Recheck Cond: ((played_at >= '2025-12-01 00:00:00'::timestamp without time zone) AND (played_at < '2026-01-01 00:00:00'::timestamp without time zone))
+                          Heap Blocks: exact=21906
+                          Buffers: shared hit=2512 read=19733
+                          ->  Bitmap Index Scan on idx_plays_played_at  (cost=0.00..2513.81 rows=119738 width=0) (actual time=33.402..33.402 rows=122930.00 loops=1)
+                                Index Cond: ((played_at >= '2025-12-01 00:00:00'::timestamp without time zone) AND (played_at < '2026-01-01 00:00:00'::timestamp without time zone))
+                                Index Searches: 1
+                                Buffers: shared hit=4 read=335
+                    ->  Hash  (cost=1007.12..1007.12 rows=50012 width=18) (actual time=18.795..18.797 rows=50012.00 loops=1)
+                          Buckets: 65536  Batches: 1  Memory Usage: 2994kB
+                          Buffers: shared hit=253 read=254
+                          ->  Seq Scan on accounts a  (cost=0.00..1007.12 rows=50012 width=18) (actual time=0.154..7.844 rows=50012.00 loops=1)
+                                Buffers: shared hit=253 read=254
+Planning:
+  Buffers: shared hit=109 read=9
+Planning Time: 1.717 ms
+Execution Time: 449.589 ms

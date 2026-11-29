@@ -1,0 +1,31 @@
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.played_at, s.title
+FROM plays p
+JOIN songs s ON s.song_id = p.track_id
+WHERE p.user_id = 1
+ORDER BY p.played_at DESC
+LIMIT 50;
+
+QUERY PLAN
+Limit  (cost=0.59..424.49 rows=50 width=154) (actual time=6.390..128.463 rows=50.00 loops=1)
+  Buffers: shared hit=5093 read=2253 written=1
+  ->  Nested Loop  (cost=0.59..173819.31 rows=20502 width=154) (actual time=6.389..128.433 rows=50.00 loops=1)
+        Buffers: shared hit=5093 read=2253 written=1
+        ->  Index Scan Backward using idx_plays_played_at on plays p  (cost=0.43..173302.81 rows=20502 width=12) (actual time=6.309..127.852 rows=50.00 loops=1)
+              Filter: (user_id = 1)
+              Rows Removed by Filter: 7233
+              Index Searches: 1
+              Buffers: shared hit=5054 read=2252 written=1
+        ->  Memoize  (cost=0.16..0.18 rows=1 width=150) (actual time=0.008..0.008 rows=1.00 loops=50)
+              Cache Key: p.track_id
+              Cache Mode: logical
+              Hits: 30  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=39 read=1
+              ->  Index Scan using songs_pkey on songs s  (cost=0.15..0.17 rows=1 width=150) (actual time=0.010..0.010 rows=1.00 loops=20)
+                    Index Cond: (song_id = p.track_id)
+                    Index Searches: 20
+                    Buffers: shared hit=39 read=1
+Planning:
+  Buffers: shared hit=4
+Planning Time: 1.354 ms
+Execution Time: 128.535 ms
